@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="hi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NeedDeals</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mut:#6b7280;--pri:#0b7a75;--bd:#e3e6ea;--bad:#c0392b}
+@media(prefers-color-scheme:dark){:root{--bg:#14171a;--card:#1f2327;--tx:#eceff2;--mut:#98a2ad;--pri:#2fb8b0;--bd:#323840;--bad:#ef6b5b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,sans-serif;max-width:560px;margin:auto;padding-bottom:76px}
+header{position:sticky;top:0;background:var(--pri);color:#fff;padding:12px 14px;font-weight:700;z-index:5}
+.p{padding:12px}.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:10px}
+input,textarea,select{width:100%;padding:10px;margin:5px 0;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx);font-size:15px}
+button{background:var(--pri);color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:15px;cursor:pointer}
+button.o{background:none;color:var(--pri);border:1px solid var(--pri)}button.r{background:var(--bad)}
+.b{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px}.w{background:#fde7b0;color:#5a4300}.s{background:#c9f0d4;color:#0b4a1f}
+.cb{border-left:5px solid #f0b429}.cs{border-left:5px solid #2e9e5b}
+.m{color:var(--mut);font-size:13px}.pr{font-weight:700;font-size:17px}.row{display:flex;gap:6px}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:560px;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0)}
+nav div{flex:1;text-align:center;padding:10px 0;font-size:12px;cursor:pointer;color:var(--mut)}nav .on{color:var(--pri);font-weight:700}
+#t{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 14px;border-radius:10px;display:none;z-index:9;max-width:90%;font-size:14px}
+img.ph{width:100%;max-height:170px;object-fit:cover;border-radius:8px;margin-top:6px}
+.msg{padding:8px 10px;border-radius:10px;margin:4px 0;max-width:80%;background:var(--bd)}.me{background:var(--pri);color:#fff;margin-left:auto}
+.sg{position:absolute;left:0;right:0;top:100%;margin-top:-3px;background:var(--card);border:1px solid var(--bd);border-radius:8px;z-index:6;overflow:hidden}.sg div{padding:12px;border-bottom:1px solid var(--bd)}#rc{scroll-margin-top:64px}
+</style></head><body>
+<header>NeedDeals</header><div id="t"></div><div id="main"></div><nav id="nav"></nav>
+<input id="cf" type="file" accept="image/*" style="display:none" onchange="sendImg(this)">
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,onSnapshot,query,orderBy,limit,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const ADMIN='mrvikrammandal2003@gmail.com'; // sirf yeh Gmail Admin tab dekh payega
+const app=initializeApp({apiKey:"AIzaSyC0ddXAPQtogSfX-IfXGQK0FBNlb3M7fgc",authDomain:"needdeals.firebaseapp.com",projectId:"needdeals",storageBucket:"needdeals.firebasestorage.app",messagingSenderId:"433036836591",appId:"1:433036836591:web:70b0fb641c44559344651a"});
+const auth=getAuth(app),db=getFirestore(app);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const km=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2),y=Math.sin((d-b)*r/2),h=x*x+Math.cos(a*r)*Math.cos(c*r)*y*y;return 12742*Math.asin(Math.sqrt(h))};
+const toast=m=>{const t=$('#t');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',3500)};
+const fmt=t=>t?new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'-';
+const S={me:null,prof:null,loc:{lat:28.6139,lng:77.209},lc:null,lp:false,tab:'home',f:'all',q:'',min:'',max:'',fo:false,chat:null,det:null,ready:false,posts:[],users:[],logs:[],chats:[],msgs:[]};
+const isAdmin=()=>S.me&&S.me.email===ADMIN;
+let uP,uC,uU,uL,uM,uMe;
+const CITIES=[['Delhi',28.6139,77.209],['Gurgaon',28.4595,77.0266],['Noida',28.5355,77.391],['Jaipur',26.9124,75.7873],['Lucknow',26.8467,80.9462],['Patna',25.5941,85.1376],['Mumbai',19.076,72.8777],['Pune',18.5204,73.8567],['Bangalore',12.9716,77.5946],['Hyderabad',17.385,78.4867],['Chennai',13.0827,80.2707],['Kolkata',22.5726,88.3639],['Ahmedabad',23.0225,72.5714],['Bhopal',23.2599,77.4126]];
+const MOD=[['Adult / sexual',['sex','sexy','porn','nude','xxx','escort','call girl','callgirl','sex toy','adult toy','सेक्स','नंगा','वेश्या','कॉल गर्ल'],[]],
+['Animals (live)',['dog','dogs','puppy','puppies','cat','cats','kitten','cow','buffalo','goat','parrot','horse','hen','rooster','pigeon','snake','monkey','tortoise','turtle','kutta','kutte','billi','bakri','tota','ghoda','murga','kabutar','कुत्ता','कुत्ते','पिल्ला','बिल्ली','गाय','भैंस','बकरी','तोता','घोड़ा','मुर्गा','मुर्गी','कबूतर','सांप','बैल'],['food','belt','cage','toy','bed','leash','collar','house','bowl','stand','shampoo','cable','lan','ethernet','पट्टा','पिंजरा','खिलौना']],
+['Weapons',['gun','pistol','revolver','rifle','bullet','ammo','bomb','explosive','talwar','katta','बंदूक','पिस्तौल','तमंचा','कट्टा','बम'],['glue','spray','heat','staple','nail','grease','water','paint','toy','massage']],
+['Drugs / liquor',['weed','ganja','charas','cocaine','heroin','opium','afeem','mdma','liquor','daru','शराब','गांजा','चरस','अफीम'],[]],
+['Illegal / stolen',['stolen','counterfeit','fake note','fake notes','kidney','चोरी','नकली नोट'],[]]];
+const norm=t=>' '+String(t).toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g,' ').trim()+' ';
+function modCheck(x){const t=norm(x);for(const c of MOD){if(c[1].some(w=>t.includes(' '+w+' '))&&!c[2].some(w=>t.includes(w)))return c[0]}return ''}
+const log=(k,w)=>addDoc(collection(db,'logs'),{t:Date.now(),k,w,uid:auth.currentUser?auth.currentUser.uid:''}).catch(()=>{});
+function shrink(f,max){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.6))};i.onerror=no;i.src=r.result};r.onerror=no;r.readAsDataURL(f)})}
+
+/* ---------- login / data ---------- */
+let fresh=false;
+async function signin(){fresh=true;const g=new GoogleAuthProvider();try{await signInWithPopup(auth,g)}catch(e){if(e.code=='auth/popup-blocked')signInWithRedirect(auth,g);else if(!/popup-closed|cancelled/.test(e.code))toast('Login nahi hua: '+e.code)}}
+async function logout(){await log('logout',S.me.email);stop();await signOut(auth)}
+function stop(){[uP,uC,uU,uL,uM,uMe].forEach(u=>u&&u());uP=uC=uU=uL=uM=uMe=null;S.chat=null;S.det=null}
+onAuthStateChanged(auth,async u=>{
+ if(!u){S.me=null;S.prof=null;S.ready=true;draw();return}
+ try{
+  const ref=doc(db,'users',u.uid),s=await getDoc(ref);let p;
+  if(!s.exists()){p={name:u.displayName||'User',email:u.email,city:'',blocked:false,createdAt:Date.now(),lastLogin:Date.now()};await setDoc(ref,p);log('signup',u.email)}
+  else{p=s.data();updateDoc(ref,{lastLogin:Date.now()}).catch(()=>{});if(fresh)log('login',u.email)}
+  fresh=false;
+  if(p.blocked){toast('Yeh account block hai');await signOut(auth);return}
+  S.me=u;S.prof=p;start(u);S.ready=true;draw();
+ }catch(e){S.ready=true;toast('Dikkat: '+e.code);draw()}
+});
+function start(u){stop();
+ uP=onSnapshot(query(collection(db,'posts'),orderBy('at','desc'),limit(300)),s=>{S.posts=s.docs.map(d=>({id:d.id,...d.data()}));refresh()},e=>toast('Posts load nahi hue: '+e.code));
+ uC=onSnapshot(query(collection(db,'chats'),where('members','array-contains',u.uid)),s=>{S.chats=s.docs.map(d=>({id:d.id,...d.data()})).filter(c=>c.last).sort((a,b)=>b.lastAt-a.lastAt);refresh()},()=>{});
+ uMe=onSnapshot(doc(db,'users',u.uid),s=>{if(s.exists()&&s.data().blocked){toast('Aapka account block ho gaya');stop();signOut(auth)}},()=>{});
+ if(isAdmin()){uU=onSnapshot(collection(db,'users'),s=>{S.users=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.createdAt-a.createdAt);refresh()},()=>{});
+  uL=onSnapshot(query(collection(db,'logs'),orderBy('t','desc'),limit(60)),s=>{S.logs=s.docs.map(d=>d.data());refresh()},()=>{})}
+}
+function refresh(){if(!S.me||S.chat||S.det)return;if(S.tab=='home'){if($('#list'))list()}else if(S.tab=='chats'||S.tab=='admin')draw()}
+
+/* ---------- location ---------- */
+const near=(la,ln)=>CITIES.map(c=>[km(la,ln,c[1],c[2]),c[0]]).sort((a,b)=>a[0]-b[0])[0][1];
+function setLoc(la,ln,name,mode){S.loc={lat:la,lng:ln};S.lc={name,mode};S.lp=false;try{localStorage.setItem('nd_loc',JSON.stringify({lat:la,lng:ln,name,mode}))}catch(e){}if(S.me&&!S.chat&&!S.det&&S.tab=='home')draw()}
+function pickCity(i){const c=CITIES[i];setLoc(c[1],c[2],c[0],'city')}
+function gps(quiet){
+ if(!navigator.geolocation){toast('GPS nahi mila. City khud choose karein');S.lp=true;draw();return}
+ navigator.geolocation.getCurrentPosition(p=>{const la=p.coords.latitude,ln=p.coords.longitude,old=S.lc&&S.lc.mode=='gps'?S.loc:null,nm=near(la,ln);
+  if(quiet&&old&&km(old.lat,old.lng,la,ln)>15)toast('📍 Aap '+nm+' ke aas-paas hain. Listings update ho gayi.');
+  setLoc(la,ln,nm+' (GPS)','gps')},()=>{toast('Location permission nahi mili. City khud choose karein');if(!quiet){S.lp=true;draw()}},{timeout:10000,maximumAge:60000});
+}
+try{const sl=JSON.parse(localStorage.getItem('nd_loc')||'null');if(sl&&sl.lat){S.loc={lat:sl.lat,lng:sl.lng};S.lc={name:sl.name,mode:sl.mode};if(sl.mode=='gps')gps(true)}}catch(e){}
+function locBar(){
+ let h='';
+ if(!S.lc)h+='<div class="card cb"><b>📍 Location allow karein</b><div class="m">Aapke aas-paas ki listings dikhane ke liye. Abhi Delhi default hai.</div><div class="row" style="margin-top:8px"><button onclick="gps()">Allow location</button><button class="o" onclick="S.lp=true;draw()">City choose karein</button></div></div>';
+ else h+='<div class="row" style="align-items:center;justify-content:space-between"><span class="m">📍 <b>'+esc(S.lc.name)+'</b></span><button class="o" onclick="S.lp=!S.lp;draw()" style="padding:6px 10px">Change</button></div>';
+ if(S.lp)h+='<div class="card"><button style="width:100%" onclick="gps()">📡 Use my current location</button><div class="m" style="margin:8px 0 4px">या अपना शहर खुद चुनें:</div><div style="display:flex;flex-wrap:wrap;gap:6px">'+CITIES.map((c,i)=>'<button class="o" style="padding:6px 10px" onclick="pickCity('+i+')">'+c[0]+'</button>').join('')+'</div></div>';
+ return h;
+}
+
+/* ---------- screens ---------- */
+function go(t){S.tab=t;closeChat();S.det=null;draw()}
+function closeChat(){if(uM){uM();uM=null}S.chat=null;S.msgs=[]}
+function draw(){
+ const tabs=[['home','🏠','Home'],['post','➕','Post'],['chats','💬','Chats'],['me','👤','Profile']];if(isAdmin())tabs.push(['admin','🛠','Admin']);
+ $('#nav').innerHTML=S.me?tabs.map(x=>`<div class="${S.tab==x[0]?'on':''}" onclick="go('${x[0]}')">${x[1]}<br>${x[2]}</div>`).join(''):'';
+ const m=$('#main');
+ if(!S.ready){m.innerHTML='<div class="p m">Loading...</div>';return}
+ if(!S.me){m.innerHTML='<div class="p"><div class="card"><h3>Welcome to NeedDeals 👋</h3><p class="m">Google से Sign in करें, bilkul free. Naya account apne-aap ban jayega.</p><button onclick="signin()" style="width:100%">Continue with Google</button></div></div>';return}
+ if(S.chat){m.innerHTML=chatView();drawMsgs();return}
+ if(S.det){m.innerHTML=detView();return}
+ m.innerHTML=({home,post,chats:chatsTab,me:profile,admin})[S.tab]();
+ if(S.tab=='home')list();
+}
+const fc=()=>(S.min!==''||S.max!==''?1:0)+(S.f!='all'?1:0);
+function home(){
+ return '<div class="p">'+locBar()+'<div style="position:relative"><div class="row"><input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="🔍 Search करें, जैसे: cooler" value="'+esc(S.q)+'" oninput="typing(this.value)" onkeydown="if(event.key==\'Enter\'||event.keyCode==13)doSearch()" onfocus="sug()" onblur="setTimeout(function(){var b=document.querySelector(\'#sg\');if(b)b.innerHTML=\'\'},250)">'
+ +'<button class="'+(fc()?'':'o')+'" onclick="S.fo=!S.fo;draw()" style="white-space:nowrap;margin:5px 0">⚙️ Filter'+(fc()?' ('+fc()+')':'')+'</button></div><div id="sg"></div></div>'
+ +(S.fo?filterBox():'')+'<div id="rc" class="m" style="margin:8px 0"></div><div id="list"></div></div>';
+}
+function filterBox(){
+ return '<div class="card"><div class="m">Filter सिर्फ़ तब लगाएँ जब मन हो, बिना filter भी search चलता है।</div><div class="row" style="margin:6px 0">'
+ +[['all','All'],['sell','🏷️ Seller'],['want','🛒 Buyer']].map(x=>'<button class="'+(S.f==x[0]?'':'o')+'" onclick="S.f=\''+x[0]+'\';draw()">'+x[1]+'</button>').join('')+'</div>'
+ +'<div class="m">Budget (₹), optional</div><div class="row"><input inputmode="numeric" enterkeyhint="done" placeholder="Min" value="'+S.min+'" oninput="bud(this,\'min\')" onkeydown="ent(event)"><input inputmode="numeric" enterkeyhint="done" placeholder="Max" value="'+S.max+'" oninput="bud(this,\'max\')" onkeydown="ent(event)"></div>'
+ +'<div class="row"><button onclick="S.fo=false;draw();goRes()" style="flex:1">Apply</button><button class="o" onclick="S.f=\'all\';S.min=\'\';S.max=\'\';draw()" style="flex:1">Clear</button></div></div>';
+}
+function bud(el,k){el.value=el.value.replace(/\D/g,'');S[k]=el.value;list()}
+function ent(e){if(e.key=='Enter'||e.keyCode==13){e.target.blur();S.fo=false;draw();goRes()}}
+function goRes(){setTimeout(()=>{const r=$('#rc');if(r)r.scrollIntoView({behavior:'smooth',block:'start'})},200)}
+function typing(v){S.q=v;sug();list()}
+function doSearch(){$('#q').blur();$('#sg').innerHTML='';list();goRes()}
+function pick(e,el){e.preventDefault();S.q=el.getAttribute('data-w');$('#q').value=S.q;doSearch()}
+function sug(){
+ const b=$('#sg'),q=S.q.trim().toLowerCase();if(!b)return;if(!q){b.innerHTML='';return}
+ const seen={},out=[];S.posts.forEach(p=>{const t=p.title.replace(/चाहिए/g,'').trim();[t].concat(t.split(/\s+/)).forEach(w=>{const k=w.toLowerCase();if(k.length>2&&!seen[k]){seen[k]=1;out.push(w)}})});
+ const a=out.filter(w=>{const k=w.toLowerCase();return k.includes(q)&&k!=q}).sort((x,y)=>(x.toLowerCase().indexOf(q)==0?0:1)-(y.toLowerCase().indexOf(q)==0?0:1)).slice(0,6);
+ b.innerHTML=a.length?'<div class="sg">'+a.map(w=>'<div onpointerdown="pick(event,this)" data-w="'+esc(w)+'">🔍 '+esc(w)+'</div>').join('')+'</div>':'';
+}
+function list(){
+ const q=S.q.trim().toLowerCase(),ws=q?q.split(/\s+/):[],mn=S.min===''?0:+S.min,mx=S.max===''?1e12:+S.max;
+ const r=S.posts.filter(p=>{const t=(p.title+' '+p.desc).toLowerCase();return(S.f=='all'||p.type==S.f)&&p.price>=mn&&p.price<=mx&&ws.every(w=>t.includes(w))})
+  .map(p=>({...p,d:km(S.loc.lat,S.loc.lng,p.lat,p.lng),sc:q&&p.title.toLowerCase().includes(q)?0:1})).sort((a,b)=>a.sc-b.sc||a.d-b.d);
+ $('#rc').innerHTML=(q?'Results for "'+esc(S.q.trim())+'": ':'All listings: ')+r.length+(fc()?' · filter ON':'')+' · 📍 Nearest first'+(r.length&&r[0].d>100?'<br>100 km ke andar koi listing nahi, door wali dikha rahe hain':'');
+ $('#list').innerHTML=r.length?r.map(p=>{const w=p.type=='want';return `<div class="card ${w?'cb':'cs'}" onclick="det('${p.id}')"><span class="b ${w?'w':'s'}">${w?'🛒 Buyer · Wanted':'🏷️ Seller · For Sale'}</span> <span class="m">${esc(p.area)} · ${Math.round(p.d)} km</span><div style="margin-top:6px"><b>${esc(p.title)}</b></div><div class="pr">₹${esc(p.price)}</div><div class="m">${esc(p.desc)}</div>${p.img?'<img class="ph" src="'+p.img+'">':''}<div style="margin-top:8px"><button onclick="event.stopPropagation();openChat('${p.id}')">${w?'I have this (मेरे पास है)':'Chat with Seller'}</button> <span class="m">Details देखें ›</span></div></div>`}).join(''):'<p class="m">कुछ नहीं मिला. Search ya filter badal kar dekhein.</p>';
+}
+function det(id){S.det=id;draw();scrollTo(0,0)}
+function detView(){
+ const p=S.posts.find(x=>x.id==S.det);if(!p){S.det=null;return home()}const w=p.type=='want';
+ return `<div class="p"><button class="o" onclick="go('home')">← Back</button><div class="card ${w?'cb':'cs'}" style="margin-top:8px"><span class="b ${w?'w':'s'}">${w?'🛒 Buyer · Wanted':'🏷️ Seller · For Sale'}</span>${p.img?'<img style="width:100%;border-radius:8px;margin-top:8px" src="'+p.img+'">':''}<h3>${esc(p.title)}</h3><div class="pr">₹${esc(p.price)}</div><p>${esc(p.desc||'No description')}</p><div class="m">📍 ${esc(p.area)}<br>${w?'Buyer':'Seller'}: ${esc(p.ownName)} · ${fmt(p.at)}</div><button style="width:100%;margin-top:10px" onclick="openChat('${p.id}')">${w?'I have this (मेरे पास है)':'Chat with Seller'}</button>${p.own==S.me.uid?'<button class="r" style="width:100%;margin-top:8px" onclick="delPost(\''+p.id+'\')">Delete my post</button>':''}</div></div>`;
+}
+async function delPost(id){if(!confirm('Post hata dein?'))return;try{await deleteDoc(doc(db,'posts',id));go('home')}catch(e){toast('Delete nahi hua')}}
+function post(){
+ return '<div class="p"><div class="card"><h3>New Post</h3><select id="ty"><option value="sell">Seller: मुझे बेचना है</option><option value="want">Buyer: मुझे चाहिए (Inquiry)</option></select><input id="ti" placeholder="Title"><input id="pr" inputmode="numeric" placeholder="Price / Budget (₹)"><textarea id="de" rows="3" placeholder="Description"></textarea><input id="ar" placeholder="Area / City (khali chhodein to location se bharega)"><label class="m">Product photo (optional)</label><input id="im" type="file" accept="image/*"><button id="pb" onclick="submitPost()" style="width:100%">Post करें</button></div></div>';
+}
+async function submitPost(){
+ const ti=$('#ti').value.trim();if(!ti)return toast('Title daalein');
+ const bad=modCheck(ti+' '+$('#de').value+' '+$('#ar').value);
+ if(bad){log('blocked',S.me.email+' · '+bad+' · '+ti);return toast('🚫 Yeh post allowed nahi hai ('+bad+'). Rules ke khilaf hai.')}
+ const b=$('#pb');b.disabled=true;b.textContent='Posting...';
+ try{
+  const f=$('#im').files[0],img=f?await shrink(f,640):'',gp=S.lc&&S.lc.mode=='gps',j=gp?0:.02;
+  const p={type:$('#ty').value,title:ti,price:+$('#pr').value.replace(/\D/g,'')||0,desc:$('#de').value.trim(),area:$('#ar').value.trim()||(S.lc?S.lc.name.replace(' (GPS)',''):'Near me'),lat:S.loc.lat+(Math.random()-.5)*j,lng:S.loc.lng+(Math.random()-.5)*j,own:S.me.uid,ownName:S.prof.name,at:Date.now(),img};
+  await addDoc(collection(db,'posts'),p);log('post',S.me.email+' · '+ti);toast(p.type=='want'?'Post ho gayi ✅ (nearby notification baad mein judega)':'Post ho gayi ✅');go('home');
+ }catch(e){toast('Post nahi hui: '+(e.code||e.message));b.disabled=false;b.textContent='Post करें'}
+}
+
+/* ---------- chat ---------- */
+async function openChat(pid){
+ const p=S.posts.find(x=>x.id==pid);if(!p)return;if(p.own==S.me.uid)return toast('Yeh aapki apni post hai');
+ const id=pid+'_'+S.me.uid,c={pid,title:p.title,price:p.price,ptype:p.type,ownerUid:p.own,members:[p.own,S.me.uid]};
+ try{await setDoc(doc(db,'chats',id),c,{merge:true})}catch(e){return toast('Chat nahi khul paayi: '+e.code)}
+ openC({id,...c});
+}
+function openC(c){S.chat=c;S.msgs=[];if(uM)uM();uM=onSnapshot(query(collection(db,'chats',c.id,'messages'),orderBy('at')),s=>{S.msgs=s.docs.map(d=>d.data());if($('#ms'))drawMsgs()},()=>{});draw()}
+function chatView(){
+ const c=S.chat,own=c.ownerUid==S.me.uid,sell=c.ptype=='sell',role=own?(sell?'Seller':'Buyer'):(sell?'Buyer':'Seller');
+ return `<div class="p"><button class="o" onclick="go('${S.tab=='chats'?'chats':'home'}')">← Back</button><div class="card" style="margin-top:8px"><b>${esc(c.title)}</b> · ₹${esc(c.price)}<div class="m">You: ${role}</div></div><div id="ms"></div><div class="row" style="margin-top:8px"><button class="o" onclick="$('#cf').click()">📷</button><button class="o" onclick="sendLoc()">📍</button><input id="mt" placeholder="Message लिखें" onkeydown="if(event.key=='Enter')send()"><button onclick="send()">Send</button></div></div>`;
+}
+function drawMsgs(){
+ $('#ms').innerHTML=S.msgs.map(x=>`<div class="msg ${x.from==S.me.uid?'me':''}">${x.t?esc(x.t):''}${x.img?'<img class="ph" src="'+x.img+'">':''}${x.loc?'📍 Location shared<br><a style="color:inherit" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+x.loc.lat+','+x.loc.lng+'">Map में देखें</a>':''}</div>`).join('');
+ window.scrollTo(0,document.body.scrollHeight);
+}
+async function push(o){const c=S.chat;o.from=S.me.uid;o.at=Date.now();try{await addDoc(collection(db,'chats',c.id,'messages'),o);updateDoc(doc(db,'chats',c.id),{last:o.t||(o.img?'📷 Photo':'📍 Location'),lastAt:o.at}).catch(()=>{})}catch(e){toast('Message nahi gaya: '+e.code)}}
+function send(){const i=$('#mt'),t=i.value.trim();if(t){i.value='';push({t})}}
+function sendLoc(){push({loc:{lat:+S.loc.lat.toFixed(5),lng:+S.loc.lng.toFixed(5)}})}
+async function sendImg(el){const f=el.files[0];if(!f)return;try{push({img:await shrink(f,480)})}catch(e){toast('Photo nahi gayi')}el.value=''}
+function chatsTab(){
+ return '<div class="p">'+(S.chats.length?S.chats.map(c=>`<div class="card" onclick="openC2('${c.id}')"><b>${esc(c.title)}</b><div class="m">${esc(c.last)} · ${fmt(c.lastAt)}</div></div>`).join(''):'<p class="m">अभी कोई chat नहीं</p>')+'</div>';
+}
+const openC2=id=>openC(S.chats.find(c=>c.id==id));
+function profile(){
+ return `<div class="p"><div class="card"><h3>${esc(S.prof.name)}</h3><div class="m">✉️ ${esc(S.me.email)}</div><p class="m">My posts: ${S.posts.filter(x=>x.own==S.me.uid).length}</p><button class="o" onclick="logout()">Logout</button></div></div>`;
+}
+
+/* ---------- admin ---------- */
+function admin(){
+ if(!isAdmin())return '';
+ const A={};S.posts.forEach(p=>{const k=(p.area||'-').trim();A[k]=(A[k]||0)+1});
+ const ks=Object.keys(A).sort((a,b)=>A[b]-A[a]),mx=A[ks[0]]||1,bl=S.logs.filter(l=>l.k=='blocked');
+ const ic={signup:'🆕 Account bana',login:'🔑 Login',logout:'🚪 Logout',post:'📦 Nayi listing',blocked:'🚫 Post blocked',removed:'🗑 Listing hata di'};
+ const st=(n,l)=>`<div class="card" style="flex:1;text-align:center"><b style="font-size:20px">${n}</b><div class="m">${l}</div></div>`;
+ return '<div class="p"><div class="row">'+st(S.users.length,'Users')+st(S.posts.length,'Listings')+st(bl.length,'Auto-blocked')+'</div>'
+ +'<div class="card"><b>📊 Kaun si jagah achha perform kar rahi hai</b>'+(ks.map(k=>`<div style="margin-top:8px"><div class="m">${esc(k)} · ${A[k]} listings</div><div style="background:var(--bd);border-radius:6px"><div style="height:12px;border-radius:6px;background:var(--pri);width:${Math.max(6,A[k]/mx*100)}%"></div></div></div>`).join('')||'<div class="m">No data</div>')+'</div>'
+ +'<div class="card"><b>🕒 Activity log (kab kya hua)</b>'+S.logs.slice(0,25).map(l=>`<div class="m" style="margin-top:6px">${fmt(l.t)} · ${ic[l.k]||esc(l.k)}<br>${esc(l.w)}</div>`).join('')+'</div>'
+ +'<div class="card"><b>👥 Users</b>'+S.users.map(u=>`<div style="margin-top:10px"><b>${esc(u.name)}</b> <span class="m">${esc(u.email)}<br>Joined: ${fmt(u.createdAt)} · Last login: ${fmt(u.lastLogin)} · ${u.blocked?'Blocked':'Active'}</span><br><button class="${u.blocked?'':'r'}" style="padding:6px 10px;margin-top:4px" onclick="blk('${u.id}',${!!u.blocked})">${u.blocked?'Unblock':'Block'}</button></div>`).join('')+'</div>'
+ +'<div class="card"><b>📦 Listings</b>'+S.posts.map(p=>`<div style="margin-top:8px"><span class="m">${esc(p.title)} · ${esc(p.area)} · ${esc(p.ownName)}</span><br><button class="r" style="padding:6px 10px;margin-top:4px" onclick="rm('${p.id}')">Remove</button></div>`).join('')+'</div></div>';
+}
+async function blk(id,b){try{await updateDoc(doc(db,'users',id),{blocked:!b})}catch(e){toast('Nahi hua: '+e.code)}}
+async function rm(id){const p=S.posts.find(x=>x.id==id);try{await deleteDoc(doc(db,'posts',id));log('removed','admin · '+(p?p.title:id))}catch(e){toast('Nahi hua: '+e.code)}}
+
+Object.assign(window,{S,$,draw,go,signin,logout,gps,pickCity,typing,doSearch,pick,sug,bud,ent,goRes,det,delPost,submitPost,openChat,openC2,send,sendLoc,sendImg,blk,rm});
+draw();
+</script></body></html>
