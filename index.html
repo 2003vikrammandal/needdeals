@@ -185,8 +185,11 @@ function detView(){
 async function delPost(id){if(!confirm('Post hata dein?'))return;try{await deleteDoc(doc(db,'posts',id));go('home')}catch(e){toast('Delete nahi hua')}}
 function addImgs(el){S.pf=(S.pf||[]).concat([...el.files]).slice(0,6);el.value='';pv()}
 function pv(){const b=$('#pv');if(b)b.innerHTML=(S.pf||[]).map((f,i)=>'<div style="position:relative"><img src="'+URL.createObjectURL(f)+'"><span onclick="S.pf.splice('+i+',1);pv()" style="position:absolute;top:0;right:0;background:#000a;color:#fff;border-radius:50%;width:20px;height:20px;text-align:center;font-size:13px">✕</span></div>').join('')}
+function sv(){S.dr={ty:$('#ty').value,ti:$('#ti').value,pr:$('#pr').value,de:$('#de').value};try{sessionStorage.setItem('nd_dr',JSON.stringify(S.dr))}catch(e){}}
 function post(){
- return '<div class="p"><div class="card"><h3>New Post</h3><select id="ty"><option value="sell">Seller: मुझे बेचना है</option><option value="want">Buyer: मुझे चाहिए (Inquiry)</option></select><input id="ti" placeholder="Title"><input id="pr" inputmode="numeric" placeholder="Price / Budget (₹)"><textarea id="de" rows="3" placeholder="Description"></textarea>'
+ if(!S.dr){try{S.dr=JSON.parse(sessionStorage.getItem('nd_dr')||'null')}catch(e){}}
+ const d=S.dr||{ty:'sell',ti:'',pr:'',de:''};
+ return '<div class="p"><div class="card"><h3>New Post</h3><select id="ty" onchange="sv()"><option value="sell"'+(d.ty=='sell'?' selected':'')+'>Seller: मुझे बेचना है</option><option value="want"'+(d.ty=='want'?' selected':'')+'>Buyer: मुझे चाहिए (Inquiry)</option></select><input id="ti" oninput="sv()" value="'+esc(d.ti)+'" placeholder="Title"><input id="pr" oninput="sv()" inputmode="numeric" value="'+esc(d.pr)+'" placeholder="Price / Budget (₹)"><textarea id="de" oninput="sv()" rows="3" placeholder="Description">'+esc(d.de)+'</textarea>'
  +'<div class="li" style="border:1px solid var(--bd);border-radius:8px" onclick="S.scr=\'loc\';S.ls=null;draw()">📍 <b>'+esc(S.lc?S.lc.name:'Location choose karein')+'</b> <span class="m">Change ›</span></div>'
  +'<label class="m">Photos (6 tak, pehli photo cover rahegi)</label><input type="file" accept="image/*" multiple onchange="addImgs(this)"><div id="pv" class="thumbs"></div><button id="pb" onclick="submitPost()" style="width:100%;margin-top:8px">Post करें</button></div></div>';
 }
@@ -200,7 +203,7 @@ async function submitPost(){
   const imgs=[];for(const f of (S.pf||[]))imgs.push(await shrink(f,600));
   const p={type:$('#ty').value,title:ti,price:+$('#pr').value.replace(/\D/g,'')||0,desc:$('#de').value.trim(),area:S.lc.name,lat:S.loc.lat,lng:S.loc.lng,own:S.me.uid,ownName:S.prof.name,at:Date.now(),imgs,img:imgs[0]||''};
   if(JSON.stringify(p).length>900000)throw {code:'photos bahut badi hain, kam photos lein'};
-  await addDoc(collection(db,'posts'),p);S.pf=[];log('post',S.me.email+' · '+ti);toast('Post ho gayi ✅');go('home');
+  await addDoc(collection(db,'posts'),p);S.pf=[];S.dr=null;try{sessionStorage.removeItem('nd_dr')}catch(e){}log('post',S.me.email+' · '+ti);toast('Post ho gayi ✅');go('home');
  }catch(e){toast('Post nahi hui: '+(e.code||e.message));b.disabled=false;b.textContent='Post करें'}
 }
 /* ---------- chat ---------- */
@@ -247,6 +250,6 @@ function admin(){
 async function blk(id,b){try{await updateDoc(doc(db,'users',id),{blocked:!b})}catch(e){toast('Nahi hua: '+e.code)}}
 async function rm(id){const p=S.posts.find(x=>x.id==id);try{await deleteDoc(doc(db,'posts',id));log('removed','admin · '+(p?p.title:id))}catch(e){toast('Nahi hua: '+e.code)}}
 
-Object.assign(window,{S,$,draw,go,signin,logout,gps,addImgs,pv,share,lsearch,pickSr,pickSt,pickDs,useD,lsBack,typing,doSearch,pick,sug,bud,ent,goRes,det,delPost,submitPost,openChat,openC2,send,sendLoc,sendImg,blk,rm});
+Object.assign(window,{S,$,draw,go,signin,logout,gps,sv,addImgs,pv,share,lsearch,pickSr,pickSt,pickDs,useD,lsBack,typing,doSearch,pick,sug,bud,ent,goRes,det,delPost,submitPost,openChat,openC2,send,sendLoc,sendImg,blk,rm});
 draw();
 </script></body></html>
