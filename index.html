@@ -29,6 +29,15 @@ img.ph{width:100%;max-height:170px;object-fit:cover;border-radius:8px;margin-top
 .bar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:560px;display:flex;gap:8px;padding:10px 12px;background:var(--card);border-top:1px solid var(--bd);z-index:7}
 .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px}
 .li{padding:12px;border-bottom:1px solid var(--bd);cursor:pointer}
+.ch{display:flex;flex-direction:column;gap:6px;padding:8px 0}
+.bb{max-width:80%;padding:8px 10px;border-radius:14px;line-height:1.35;word-wrap:break-word}
+.bb.me{align-self:flex-end;background:var(--pri);color:#fff;border-bottom-right-radius:4px}
+.bb.th{align-self:flex-start;background:var(--card);border:1px solid var(--bd);border-bottom-left-radius:4px}
+.bb small{display:block;font-size:11px;opacity:.7;margin-top:3px;text-align:right}.bb .nm{font-size:12px;font-weight:700;opacity:.75;margin-bottom:2px}
+.lc{display:block;text-decoration:none;color:inherit;border:1.5px solid currentColor;border-radius:10px;padding:10px;margin-top:2px}
+.cbar{position:sticky;bottom:0;background:var(--bg);padding:8px 0;display:flex;gap:6px;align-items:center}.cbar input{margin:0}
+.ib{flex:none;background:none;border:1px solid var(--bd);color:var(--pri);padding:0;border-radius:50%;width:42px;height:42px;display:flex;align-items:center;justify-content:center}
+.av{flex:none;width:42px;height:42px;border-radius:50%;background:var(--pri);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
 </style></head><body>
 <header>NeedDeals</header><div id="t"></div><div id="main"></div><nav id="nav"></nav>
 <input id="cf" type="file" accept="image/*" style="display:none" onchange="sendImg(this)">
@@ -42,7 +51,7 @@ const auth=getAuth(app),db=getFirestore(app);
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const km=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2),y=Math.sin((d-b)*r/2),h=x*x+Math.cos(a*r)*Math.cos(c*r)*y*y;return 12742*Math.asin(Math.sqrt(h))};
-const toast=m=>{const t=$('#t');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',3500)};
+let tt;const toast=(m,ms)=>{const t=$('#t');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',ms||3500)};
 const fmt=t=>t?new Date(t).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'-';
 const S={me:null,prof:null,loc:{lat:28.6139,lng:77.209},lc:null,lp:false,tab:'home',f:'all',q:'',min:'',max:'',fo:false,chat:null,det:null,ready:false,posts:[],users:[],logs:[],chats:[],msgs:[]};
 const isAdmin=()=>S.me&&S.me.email===ADMIN;
@@ -204,42 +213,54 @@ async function submitPost(){
   const p={type:$('#ty').value,title:ti,price:+$('#pr').value.replace(/\D/g,'')||0,desc:$('#de').value.trim(),area:S.lc.name,lat:S.loc.lat,lng:S.loc.lng,own:S.me.uid,ownName:S.prof.name,at:Date.now(),imgs,img:imgs[0]||''};
   if(JSON.stringify(p).length>900000)throw {code:'photos bahut badi hain, kam photos lein'};
   await addDoc(collection(db,'posts'),p);S.pf=[];S.dr=null;try{sessionStorage.removeItem('nd_dr')}catch(e){}log('post',S.me.email+' · '+ti);toast('Post ho gayi ✅');go('home');
- }catch(e){toast('Post nahi hui: '+(e.code||e.message));b.disabled=false;b.textContent='Post करें'}
+ }catch(e){toast('Post nahi hui: '+(e.code||e.message),9000);log('failed',S.me.email+' · '+(e.code||e.message)+' · '+ti);b.disabled=false;b.textContent='Post करें'}
 }
 /* ---------- chat ---------- */
 async function openChat(pid){
  const p=S.posts.find(x=>x.id==pid);if(!p)return;if(p.own==S.me.uid)return toast('Yeh aapki apni post hai');
- const id=pid+'_'+S.me.uid,c={pid,title:p.title,price:p.price,ptype:p.type,ownerUid:p.own,members:[p.own,S.me.uid]};
+ const id=pid+'_'+S.me.uid,c={pid,title:p.title,price:p.price,ptype:p.type,ownerUid:p.own,area:p.area,members:[p.own,S.me.uid],names:{[p.own]:p.ownName||'User',[S.me.uid]:S.prof.name}};
  try{await setDoc(doc(db,'chats',id),c,{merge:true})}catch(e){return toast('Chat nahi khul paayi: '+e.code)}
  openC({id,...c});
 }
 function openC(c){S.chat=c;S.msgs=[];if(uM)uM();uM=onSnapshot(query(collection(db,'chats',c.id,'messages'),orderBy('at')),s=>{S.msgs=s.docs.map(d=>d.data());if($('#ms'))drawMsgs()},()=>{});draw()}
+const IC={pin:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>',cam:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',send:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>'};
 function chatView(){
- const c=S.chat,own=c.ownerUid==S.me.uid,sell=c.ptype=='sell',role=own?(sell?'Seller':'Buyer'):(sell?'Buyer':'Seller');
- return `<div class="p"><button class="o" onclick="go('${S.tab=='chats'?'chats':'home'}')">← Back</button><div class="card" style="margin-top:8px"><b>${esc(c.title)}</b> · ₹${esc(c.price)}<div class="m">You: ${role}</div></div><div id="ms"></div><div class="row" style="margin-top:8px"><button class="o" onclick="$('#cf').click()">📷</button><button class="o" onclick="sendLoc()">📍</button><input id="mt" placeholder="Message लिखें" onkeydown="if(event.key=='Enter')send()"><button onclick="send()">Send</button></div></div>`;
+ const c=S.chat,me=S.me.uid,o=(c.members||[]).find(x=>x!=me),nm=(c.names&&c.names[o])||'User',p=S.posts.find(x=>x.id==c.pid),area=c.area||(p&&p.area)||'',own=c.ownerUid==me,sell=c.ptype=='sell';
+ const myRole=own?(sell?'Seller':'Buyer'):(sell?'Buyer':'Seller'),oRole=own?(sell?'Buyer':'Seller'):(sell?'Seller':'Buyer');
+ return `<div class="p"><div class="row" style="align-items:center"><button class="o" onclick="go('${S.tab=='chats'?'chats':'home'}')">←</button><div class="av">${esc((nm[0]||'U').toUpperCase())}</div><div style="flex:1;min-width:0"><b>${esc(nm)}</b> <span class="m">(${oRole})</span><div class="m" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📍 ${esc(area||'Location nahi di')}</div></div></div>`
+ +`<div class="card" style="margin-top:8px;padding:8px 12px" onclick="closeChat();det('${c.pid}')"><b>${esc(c.title)}</b> · ₹${esc(c.price)} <span class="m">· Ad dekhein ›</span><div class="m">Aap: ${myRole}</div></div><div id="ms" class="ch"></div>`
+ +`<div class="cbar"><button class="ib" onclick="$('#cf').click()" aria-label="Photo">${IC.cam}</button><button class="ib" onclick="sendLoc()" aria-label="Location">${IC.pin}</button><input id="mt" placeholder="Message likhein" onkeydown="if(event.key=='Enter')send()"><button class="ib" style="background:var(--pri);color:#fff;border:0" onclick="send()" aria-label="Send">${IC.send}</button></div></div>`;
 }
 function drawMsgs(){
- $('#ms').innerHTML=S.msgs.map(x=>`<div class="msg ${x.from==S.me.uid?'me':''}">${x.t?esc(x.t):''}${x.img?'<img class="ph" src="'+x.img+'">':''}${x.loc?'📍 Location shared<br><a style="color:inherit" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+x.loc.lat+','+x.loc.lng+'">Map में देखें</a>':''}</div>`).join('');
+ let last='';const c=S.chat;
+ $('#ms').innerHTML=S.msgs.map(x=>{const mine=x.from==S.me.uid,d=new Date(x.at).toLocaleDateString('en-IN',{day:'2-digit',month:'short'}),sep=d!=last?'<div class="m" style="text-align:center;margin:6px 0">'+d+'</div>':'';last=d;
+  const body=(x.t?'<div>'+esc(x.t)+'</div>':'')+(x.img?'<img class="ph" src="'+x.img+'">':'')+(x.loc?'<a class="lc" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+x.loc.lat+','+x.loc.lng+'"><b>📍 Location shared</b>'+(x.loc.acc?' <span style="opacity:.8">(±'+x.loc.acc+' m)</span>':'')+'<br><u>Google Maps mein kholein ›</u></a>':'');
+  return sep+'<div class="bb '+(mine?'me':'th')+'">'+(mine?'':'<div class="nm">'+esc(x.n||(c.names&&c.names[x.from])||'User')+'</div>')+body+'<small>'+new Date(x.at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})+'</small></div>'}).join('');
  window.scrollTo(0,document.body.scrollHeight);
 }
-async function push(o){const c=S.chat;o.from=S.me.uid;o.at=Date.now();try{await addDoc(collection(db,'chats',c.id,'messages'),o);updateDoc(doc(db,'chats',c.id),{last:o.t||(o.img?'📷 Photo':'📍 Location'),lastAt:o.at}).catch(()=>{})}catch(e){toast('Message nahi gaya: '+e.code)}}
+async function push(o){const c=S.chat;o.from=S.me.uid;o.n=S.prof.name;o.at=Date.now();try{await addDoc(collection(db,'chats',c.id,'messages'),o);updateDoc(doc(db,'chats',c.id),{last:o.t||(o.img?'📷 Photo':'📍 Location'),lastAt:o.at}).catch(()=>{})}catch(e){toast('Message nahi gaya: '+e.code)}}
 function send(){const i=$('#mt'),t=i.value.trim();if(t){i.value='';push({t})}}
-function sendLoc(){push({loc:{lat:+S.loc.lat.toFixed(5),lng:+S.loc.lng.toFixed(5)}})}
+function sendLoc(){
+ if(!navigator.geolocation)return toast('Is phone mein GPS nahi hai');
+ toast('📡 Aapki asli current location le rahe hain...');
+ navigator.geolocation.getCurrentPosition(p=>push({loc:{lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy)}}),e=>toast(e.code==1?'Location permission allow karein, tab hi location bhej payenge':'Location nahi mili. GPS on karke dobara try karein',6000),{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+}
 async function sendImg(el){const f=el.files[0];if(!f)return;try{push({img:await shrink(f,480)})}catch(e){toast('Photo nahi gayi')}el.value=''}
 function chatsTab(){
- return '<div class="p">'+(S.chats.length?S.chats.map(c=>`<div class="card" onclick="openC2('${c.id}')"><b>${esc(c.title)}</b><div class="m">${esc(c.last)} · ${fmt(c.lastAt)}</div></div>`).join(''):'<p class="m">अभी कोई chat नहीं</p>')+'</div>';
+ return '<div class="p">'+(S.chats.length?S.chats.map(c=>{const o=(c.members||[]).find(x=>x!=S.me.uid),n=(c.names&&c.names[o])||'User';return `<div class="card" onclick="openC2('${c.id}')" style="display:flex;gap:10px;align-items:center"><div class="av">${esc((n[0]||'U').toUpperCase())}</div><div style="min-width:0;flex:1"><b>${esc(n)}</b> <span class="m">· ${fmt(c.lastAt)}</span><div class="m">${esc(c.title)} · ₹${esc(c.price)}</div><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.last)}</div></div></div>`}).join(''):'<p class="m">अभी कोई chat नहीं</p>')+'</div>';
 }
 const openC2=id=>openC(S.chats.find(c=>c.id==id));
+async function saveName(){const n=$('#dn').value.trim();if(n.length<2)return toast('Naam kam se kam 2 akshar ka ho');try{await updateDoc(doc(db,'users',S.me.uid),{name:n});S.prof.name=n;toast('Naam save ho gaya ✅')}catch(e){toast('Save nahi hua: '+e.code)}}
 function profile(){
  const mine=S.posts.filter(x=>x.own==S.me.uid);
- return `<div class="p"><div class="card"><h3>${esc(S.prof.name)}</h3><div class="m">✉️ ${esc(S.me.email)}</div><button class="o" style="margin-top:8px" onclick="logout()">Logout</button></div><div class="card"><b>My Ads (${mine.length})</b>${mine.map(p=>`<div class="li" onclick="det('${p.id}')">${esc(p.title)} · ₹${esc(p.price)}<div class="m">${esc(shortLoc(p.area))} · ${ago(p.at)}</div></div>`).join('')||'<div class="m">Abhi koi ad nahi</div>'}</div></div>`;
+ return `<div class="p"><div class="card"><h3>Profile</h3><label class="m">Display name (chat mein yahi naam dikhega)</label><div class="row"><input id="dn" value="${esc(S.prof.name)}"><button onclick="saveName()">Save</button></div><div class="m">✉️ ${esc(S.me.email)}</div><button class="o" style="margin-top:8px" onclick="logout()">Logout</button></div><div class="card"><b>My Ads (${mine.length})</b>${mine.map(p=>`<div class="li" onclick="det('${p.id}')">${esc(p.title)} · ₹${esc(p.price)}<div class="m">${esc(shortLoc(p.area))} · ${ago(p.at)}</div></div>`).join('')||'<div class="m">Abhi koi ad nahi</div>'}</div></div>`;
 }
 /* ---------- admin ---------- */
 function admin(){
  if(!isAdmin())return '';
  const A={};S.posts.forEach(p=>{const k=(p.area||'-').trim();A[k]=(A[k]||0)+1});
  const ks=Object.keys(A).sort((a,b)=>A[b]-A[a]),mx=A[ks[0]]||1,bl=S.logs.filter(l=>l.k=='blocked');
- const ic={signup:'🆕 Account bana',login:'🔑 Login',logout:'🚪 Logout',post:'📦 Nayi listing',blocked:'🚫 Post blocked',removed:'🗑 Listing hata di'};
+ const ic={signup:'🆕 Account bana',login:'🔑 Login',logout:'🚪 Logout',post:'📦 Nayi listing',blocked:'🚫 Post blocked',removed:'🗑 Listing hata di',failed:'⚠️ Post fail'};
  const st=(n,l)=>`<div class="card" style="flex:1;text-align:center"><b style="font-size:20px">${n}</b><div class="m">${l}</div></div>`;
  return '<div class="p"><div class="row">'+st(S.users.length,'Users')+st(S.posts.length,'Listings')+st(bl.length,'Auto-blocked')+'</div>'
  +'<div class="card"><b>📊 Kaun si jagah achha perform kar rahi hai</b>'+(ks.map(k=>`<div style="margin-top:8px"><div class="m">${esc(k)} · ${A[k]} listings</div><div style="background:var(--bd);border-radius:6px"><div style="height:12px;border-radius:6px;background:var(--pri);width:${Math.max(6,A[k]/mx*100)}%"></div></div></div>`).join('')||'<div class="m">No data</div>')+'</div>'
@@ -250,6 +271,6 @@ function admin(){
 async function blk(id,b){try{await updateDoc(doc(db,'users',id),{blocked:!b})}catch(e){toast('Nahi hua: '+e.code)}}
 async function rm(id){const p=S.posts.find(x=>x.id==id);try{await deleteDoc(doc(db,'posts',id));log('removed','admin · '+(p?p.title:id))}catch(e){toast('Nahi hua: '+e.code)}}
 
-Object.assign(window,{S,$,draw,go,signin,logout,gps,sv,addImgs,pv,share,lsearch,pickSr,pickSt,pickDs,useD,lsBack,typing,doSearch,pick,sug,bud,ent,goRes,det,delPost,submitPost,openChat,openC2,send,sendLoc,sendImg,blk,rm});
+Object.assign(window,{saveName,closeChat,S,$,draw,go,signin,logout,gps,sv,addImgs,pv,share,lsearch,pickSr,pickSt,pickDs,useD,lsBack,typing,doSearch,pick,sug,bud,ent,goRes,det,delPost,submitPost,openChat,openC2,send,sendLoc,sendImg,blk,rm});
 draw();
 </script></body></html>
